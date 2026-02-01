@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Math Anywhere - WYSIWYG",
+  "version": "2.0",
+  "description": "Visual Math Editor. Type '5/3' to get a fraction, insert as LaTeX.",
+  "permissions": [ "storage", "activeTab" ],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "css": ["math-anywhere.css"],
+      "js": ["lib/jquery.min.js", "lib/mathquill.js", "content.js"],
+      "run_at": "document_end",
+      "all_frames": true
+    }
+  ],
+  "commands": {
+    "toggle-math-editor": {
+      "suggested_key": { "default": "Ctrl+M", "mac": "Command+M" },
+      "description": "Open Math Editor"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["math-anywhere.css", "lib/mathquill.css", "lib/mathquill.js"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

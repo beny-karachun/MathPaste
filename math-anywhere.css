@@ -1,0 +1,298 @@
+/* --- Host & Reset --- */
+:host {
+  all: initial;
+  font-family: sans-serif;
+  line-height: 1.4;
+}
+
+/* --- Bubble (Same as before) --- */
+.ma-bubble-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2147483640;
+  overflow: hidden;
+}
+
+.ma-bubble {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  background: #2563eb;
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-family: serif;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  z-index: 10;
+  font-size: 16px;
+  font-style: italic;
+  transition: transform 0.2s;
+}
+
+.ma-bubble:hover {
+  transform: scale(1.1);
+}
+
+/* Find .ma-editor in your CSS and update it to look like this: */
+.ma-editor {
+  position: fixed;
+  background: #fff;
+  border: 1px solid #ccc;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  z-index: 2147483647;
+  min-width: 380px;
+  min-height: 300px;
+  max-height: 90vh;
+  /* <--- KEEPS IT INSIDE VERTICAL BOUNDS */
+  font-size: 16px;
+  color: #333;
+}
+
+.ma-header {
+  padding: 8px 12px;
+  background: #f3f4f6;
+  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  justify-content: space-between;
+  cursor: move;
+  user-select: none;
+  border-radius: 8px 8px 0 0;
+}
+
+.ma-title {
+  font-weight: 600;
+}
+
+.ma-close {
+  cursor: pointer;
+  color: #666;
+}
+
+/* --- Tabs --- */
+.ma-tabs {
+  display: flex;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fff;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
+}
+
+.ma-tab {
+  padding: 8px 12px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  font-size: 16px;
+  color: #555;
+}
+
+.ma-tab:hover {
+  background: #f9fafb;
+}
+
+.ma-tab.active {
+  border-bottom-color: #2563eb;
+  color: #2563eb;
+  font-weight: 500;
+}
+
+/* --- Panels --- */
+.ma-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.ma-panel {
+  display: none;
+  flex: 1;
+  overflow-y: auto;
+  align-content: start;
+}
+
+.ma-panel.active {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ma-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  font-family: "Times New Roman", serif;
+  font-size: 16px;
+}
+
+.ma-btn:hover {
+  background: #f3f4f6;
+  border-color: #2563eb;
+}
+
+/* --- MathQuill Integration Styles --- */
+.ma-input-wrapper {
+  padding: 15px;
+  background: #fff;
+  border-top: 1px solid #e5e7eb;
+}
+
+/* This ID is where MathQuill instantiates */
+#ma-math-field {
+  width: 100%;
+  min-height: 50px;
+  padding: 5px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  font-size: 24px;
+  /* Larger font for math */
+  background: white;
+  cursor: text;
+}
+
+#ma-math-field:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+/* Reset some MathQuill defaults that might conflict */
+.mq-root-block {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* --- Actions --- */
+.ma-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.ma-hint {
+  font-size: 16px;
+  color: #888;
+}
+
+.ma-insert-btn {
+  background: #2563eb;
+  color: white;
+  border: none;
+  padding: 6px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.ma-insert-btn:hover {
+  background: #1d4ed8;
+}
+
+/* --- Shortcuts --- */
+.ma-shortcuts-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  font-size: 16px;
+  margin-top: 5px;
+}
+
+.ma-shortcut-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px;
+  border-bottom: 1px solid #eee;
+  cursor: pointer;
+}
+
+.ma-shortcut-item:hover {
+  background: #f0f9ff;
+}
+
+.ma-cmd {
+  font-family: monospace;
+  color: #2563eb;
+}
+
+.ma-search-box {
+  width: 100%;
+  padding: 6px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.ma-resizer {
+  width: 12px;
+  height: 12px;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, #ccc 50%);
+}
+
+/* --- Autocomplete --- */
+.ma-autocomplete-popup {
+  position: absolute;
+  bottom: 120px;
+  /* Higher up to avoid covering input */
+  left: 15px;
+  width: 220px;
+  background: white;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  display: none;
+  z-index: 100;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.ma-suggestion-item {
+  padding: 8px;
+  display: flex;
+  justify-content: space-between;
+  cursor: pointer;
+  border-bottom: 1px solid #eee;
+}
+
+.ma-suggestion-item:hover {
+  background-color: #f0f9ff;
+}
+
+.ma-suggestion-item.selected {
+  background-color: #dbeafe;
+  outline: 2px solid #2563eb;
+}
+
+.ma-sug-cmd {
+  font-family: monospace;
+  color: #2563eb;
+  font-size: 14px;
+}
+
+.ma-sug-char {
+  font-family: "Times New Roman", serif;
+  font-weight: bold;
+}

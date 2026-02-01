@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>דף ריכוז תוצאות - מיקרוביולוגיה של מזון</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;700&display=swap');
+
+        /* Screen Styles */
+        body {
+            font-family: 'Heebo', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #525659;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #333;
+        }
+
+        .page {
+            background-color: white;
+            width: 210mm;
+            height: 297mm; /* Fixed height for screen preview */
+            padding: 20mm;
+            box-shadow: 0 0 15px rgba(0,0,0,0.3);
+            box-sizing: border-box;
+            margin-bottom: 30px;
+            position: relative;
+            overflow: hidden; 
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 22px;
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+            margin-top: 0;
+        }
+
+        h3 {
+            background-color: #e8f4f8;
+            padding: 6px 8px;
+            border-right: 5px solid #007acc;
+            margin-top: 15px;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        h4 {
+            margin-top: 10px;
+            margin-bottom: 5px;
+            text-decoration: underline;
+            font-size: 15px;
+        }
+
+        .header-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+
+        th, td {
+            border: 1px solid #000;
+            padding: 4px;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+
+        .notes-col {
+            text-align: right;
+            width: 25%;
+        }
+
+        .input-line {
+            display: inline-block;
+            border-bottom: 1px solid #000;
+            min-width: 80px;
+            margin: 0 5px;
+        }
+
+        .formula-box {
+            border: 1px dashed #333;
+            padding: 8px;
+            background-color: #fffdf0;
+            text-align: center;
+            margin: 8px 0;
+            direction: ltr;
+            font-family: 'Times New Roman', serif;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .formula-description {
+            direction: rtl;
+            text-align: right;
+            font-size: 13px;
+            margin-bottom: 3px;
+        }
+
+        .warning {
+            color: #d9534f;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .data-list {
+            list-style-type: none;
+            padding: 0;
+            font-size: 14px;
+        }
+
+        .data-list li {
+            margin-bottom: 5px;
+        }
+
+        .print-controls {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 1000;
+            gap: 5px;
+        }
+
+        .print-btn {
+            background-color: #007acc;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: background 0.3s, transform 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .print-btn:hover {
+            background-color: #005fa3;
+            transform: translateY(-2px);
+        }
+
+        .print-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        .print-hint {
+            background-color: rgba(0,0,0,0.7);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            text-align: center;
+        }
+
+        /* --- AGGRESSIVE PRINT STYLES --- */
+        @media print {
+            html, body {
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background-color: white !important;
+                overflow: visible !important;
+                display: block !important; /* Overrides flex */
+            }
+
+            .print-controls {
+                display: none !important;
+            }
+
+            .page {
+                width: 100% !important;
+                height: auto !important;
+                min-height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                overflow: visible !important;
+                display: block !important;
+                position: static !important; /* Remove relative positioning */
+            }
+
+            .page:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+
+            /* Ensure colors print */
+            h3, th {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
+    <script>
+        function triggerPrint() {
+            // Allow layout to refresh before printing
+            setTimeout(function() {
+                window.print();
+            }, 100);
+        }
+    </script>
+</head>
+<body>
+
+    <div class="print-controls">
+        <button class="print-btn" onclick="triggerPrint()">
+            <svg viewBox="0 0 24 24">
+                <path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/>
+            </svg>
+            הדפסה
+        </button>
+        <div class="print-hint">לא עובד? לחצו Ctrl+P</div>
+    </div>
+
+    <!-- Page 1 -->
+    <div class="page">
+        <h1>דף ריכוז תוצאות - מעבדה במיקרוביולוגיה של מזון (מפגש מס' 2)</h1>
+
+        <div class="header-info">
+            <span>שמות חברי הקבוצה: ____________________</span>
+            <span>תאריך: ______________</span>
+        </div>
+
+        <!-- Part A -->
+        <h3>חלק א': בטיחות מזון (ספירת צלחות ממפגש 1)</h3>
+        <div style="margin-bottom: 10px;">
+            <strong>סוג הדוגמה שנבדקה:</strong> &nbsp;
+            <input type="checkbox"> חומוס &nbsp;&nbsp;
+            <input type="checkbox"> סלט ירקות &nbsp;&nbsp;
+            (אחר: __________)
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>מצע גידול</th>
+                    <th>מיהול</th>
+                    <th>מס' מושבות<br>(חזרה 1)</th>
+                    <th>מס' מושבות<br>(חזרה 2)</th>
+                    <th>ממוצע</th>
+                    <th class="notes-col">הערות (צבע/צורה)</th>
+                    <th>חישוב CFU/gr</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- OGYE -->
+                <tr>
+                    <td rowspan="3"><strong>OGYE</strong><br><small>(שמרים ועובשים)</small><br><small>זריעה: 0.1 מ"ל</small></td>
+                    <td dir="ltr">10<sup>-1</sup></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td style="text-align: right;"></td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td dir="ltr">10<sup>-2</sup></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td style="text-align: right;"></td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td dir="ltr">10<sup>-3</sup></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td style="text-align: right;"></td>
+                    <td></td>
+                </tr>
+                <!-- VRBA -->
+                <tr>
+                    <td rowspan="3"><strong>VRBA</strong><br><small>(קוליפורמים)</small><br><small>זריעה: 1 מ"ל</small></td>
+                    <td dir="ltr">10<sup>-1</sup></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td style="text-align: right;" class="warning">לספור רק אדומות!</td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td dir="ltr">10<sup>-2</sup></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td style="text-align: right;"></td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td dir="ltr">10<sup>-3</sup></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td style="text-align: right;"></td>
+                    <td></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Part B -->
+        <h3>חלק ב': תהליכי תסיסה - יין (מעקב וספירה)</h3>
+
+        <h4>1. מעקב אחרי המערכות (מדידות למצב הקיים - יום 2)</h4>
+        <p style="margin: 5px 0;"><small>* יש לבצע בדיקת pH ו-Bx (סוכר) לדוגמאות שמוציאים היום.</small></p>
+        <table>
+            <thead>
+                <tr>
+                    <th>מס'</th>
+                    <th style="width: 30%;">תיאור המערכת</th>
+                    <th>מראה ויזואלי (תסיסה? עכירות?)</th>
+                    <th>pH</th>
+                    <th>Bx (%)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>1</td><td style="text-align: right;">ספונטנית - מיקרואירופילי</td><td></td><td></td><td></td></tr>
+                <tr><td>2</td><td style="text-align: right;">ספונטנית - אירובי</td><td></td><td></td><td></td></tr>
+                <tr><td>3</td><td style="text-align: right;">ביסולפיט (ללא שמר)</td><td></td><td></td><td></td></tr>
+                <tr><td>4</td><td style="text-align: right;">ביסולפיט (עם שמר)</td><td></td><td></td><td></td></tr>
+                <tr><td>5</td><td style="text-align: right;">מבוקרת (מפוסטר + שמר)</td><td></td><td></td><td></td></tr>
+            </tbody>
+        </table>
+        
+        <h4>2. ספירת צלחות "זמן אפס" (שנזרעו במפגש 1)</h4>
+            <table>
+                <thead>
+                    <tr>
+                        <th>המערכת</th>
+                        <th>מיהול</th>
+                        <th>מצע OGYE (שמרים)</th>
+                        <th>מצע LA+Act (חיידקים)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- System 1+2 -->
+                    <tr>
+                        <td rowspan="3"><strong>1+2</strong><br>ספונטנית (מיץ טרי)</td>
+                        <td dir="ltr">10<sup>-1</sup></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td dir="ltr">10<sup>-2</sup></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td dir="ltr">10<sup>-3</sup></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                    <!-- System 3 -->
+                     <tr>
+                        <td rowspan="3"><strong>3</strong><br>ביסולפיט (ללא שמר)</td>
+                        <td dir="ltr">10<sup>-1</sup></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td dir="ltr">10<sup>-2</sup></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td dir="ltr">10<sup>-3</sup></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                </tbody>
+            </table>
+    </div>
+
+    <!-- Page 2 -->
+    <div class="page">
+        <!-- Header for Page 2 -->
+        <div style="border-bottom: 1px solid #ccc; margin-bottom: 20px; padding-bottom: 10px; font-size: 12px; color: #666;">
+            המשך דף תוצאות - עמוד 2
+        </div>
+
+        <h4>המשך: ספירת צלחות "זמן אפס" (שנזרעו במפגש 1)</h4>
+        <table>
+            <thead>
+                <tr>
+                    <th>המערכת</th>
+                    <th>מיהול</th>
+                    <th>מצע OGYE (שמרים)</th>
+                    <th>מצע LA+Act (חיידקים)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- System 4 -->
+                <tr>
+                    <td rowspan="3"><strong>4</strong><br>ביסולפיט (+שמר)</td>
+                    <td dir="ltr">10<sup>-1</sup></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td dir="ltr">10<sup>-2</sup></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td dir="ltr">10<sup>-3</sup></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                <!-- System 5 -->
+                <tr>
+                    <td rowspan="3"><strong>5</strong><br>מבוקרת (מפוסטר)</td>
+                    <td dir="ltr">10<sup>-1</sup></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td dir="ltr">10<sup>-2</sup></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td dir="ltr">10<sup>-3</sup></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Part C -->
+        <h3>חלק ג': משקאות אלכוהוליים (סטרטר והקמת מערכת)</h3>
+
+        <h4>1. ספירת שמרים בסטרטר (לאחר 48 שעות)</h4>
+        <ul class="data-list">
+            <li>מיהול שבוצע לדוגמה (Dilution): <span class="input-line" style="width: 100px;"></span></li>
+            <li>מספר משבצות שנספרו: <span class="input-line" style="width: 100px;"></span></li>
+            <li>סה"כ תאים שנספרו: <span class="input-line" style="width: 100px;"></span></li>
+            <li><strong>N</strong> (ממוצע תאים למשבצת): <span class="input-line" style="width: 100px;"></span></li>
+        </ul>
+
+        <div class="formula-description">חישוב N (לפי ספירת 10 משבצות גדולות):</div>
+        <div class="formula-box" style="font-size: 15px;">
+            <span style="font-weight: bold; font-style: italic;">N</span> = 
+            <span style="display:inline-block; vertical-align:middle; text-align:center;">
+                <span style="border-bottom:1px solid black; display:block;">סכום התאים שנספרו בכל המשבצות</span>
+                <span style="display:block;">10 משבצות גדולות &times; 16 ריבועים קטנים</span>
+            </span>
+            =
+             <span style="display:inline-block; vertical-align:middle; text-align:center;">
+                <span style="border-bottom:1px solid black; display:block;">סכום התאים שנספרו בכל המשבצות</span>
+                <span style="display:block;">160</span>
+            </span>
+        </div>
+
+        <div class="formula-description">נוסחת חישוב ריכוז התאים (X<sub>f</sub>):</div>
+        <div class="formula-box">
+            X<sub>f</sub> = N &times; 4000 &times; 1000 &times; Dilution
+        </div>
+        
+        <p>
+            <strong>תוצאה סופית (X<sub>f</sub>):</strong> 
+            <span class="input-line" style="width: 200px;"></span> תאים/מ"ל.
+        </p>
+    </div>
+
+    <!-- Page 3 -->
+    <div class="page">
+        <!-- Header for Page 3 -->
+        <div style="border-bottom: 1px solid #ccc; margin-bottom: 20px; padding-bottom: 10px; font-size: 12px; color: #666;">
+            המשך דף תוצאות - עמוד 3
+        </div>
+
+        <h4>2. חישוב קצב גידול ספציפי (&mu;)</h4>
+        <ul class="data-list">
+            <li><strong>X<sub>0</sub></strong> (מספר תאים התחלתי ממפגש 1): <span class="input-line" style="width: 150px;"></span></li>
+            <li><strong>t</strong> (זמן בשעות): <strong>48 שעות</strong>.</li>
+        </ul>
+
+        <div class="formula-box">
+            &mu; = <span style="display:inline-block; vertical-align:middle; text-align:center;">
+                <span style="border-bottom:1px solid black; display:block;">ln(X<sub>f</sub>) - ln(X<sub>0</sub>)</span>
+                <span>48</span>
+            </span>
+        </div>
+
+        <p>
+            <strong>תוצאה (&mu;):</strong> 
+            <span class="input-line" style="width: 150px;"></span> h<sup>-1</sup>
+        </p>
+
+        <h4>3. הקמת המערכת הגדולה (500 מ"ל) - מדידות זמן אפס</h4>
+        <ul class="data-list">
+            <li><strong>סוג המשקה (פרי / דבש):</strong> <span class="input-line" style="width: 200px;"></span></li>
+            <li><strong>pH התחלתי:</strong> <span class="input-line" style="width: 100px;"></span></li>
+            <li><strong>Bx (סוכר) התחלתי:</strong> <span class="input-line" style="width: 100px;"></span></li>
+        </ul>
+
+    </div>
+
+</body>
+</html>

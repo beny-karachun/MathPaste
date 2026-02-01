@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Anywhere Test</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+        }
+
+        .input-area {
+            margin: 20px 0;
+        }
+
+        input,
+        textarea {
+            width: 300px;
+            padding: 8px;
+            font-size: 16px;
+            margin-bottom: 10px;
+            display: block;
+        }
+    </style>
+    <script src="test_mock.js"></script>
+    <script src="lib/jquery.min.js"></script>
+    <script src="lib/mathquill.js"></script>
+    <script src="content.js"></script>
+</head>
+
+<body>
+    <h1>Math Anywhere Debugging</h1>
+    <button id="force-open"
+        onclick="document.querySelector('input').focus(); document.dispatchEvent(new KeyboardEvent('keydown', {key: 'm', ctrlKey: true, bubbles: true}));">Force
+        Open</button>
+    <div class="input-area">
+        <input type="text" placeholder="Focus me...">
+    </div>
+</body>
+
+</html>
