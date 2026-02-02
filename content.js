@@ -54,6 +54,9 @@
   let mqInstance = null;
   let positionStore = { x: 100, y: 100, w: 550, h: 420 };
   let MQ = null;
+  let mathMode = 'inline'; // 'inline' or 'display'
+  let editingExistingMath = false;
+  let existingMathInfo = null; // { start, end, isDisplay }
 
   // 3. Initialization
   async function init() {
@@ -110,6 +113,10 @@
     container.innerHTML = `
       <div class="ma-header">
         <span class="ma-title">Math Anywhere</span>
+        <div class="ma-mode-toggle">
+          <button class="ma-mode-btn active" data-mode="inline">Inline $</button>
+          <button class="ma-mode-btn" data-mode="display">Display $$</button>
+        </div>
         <span class="ma-close">✕</span>
       </div>
       <div class="ma-tabs">
@@ -153,6 +160,7 @@
 
     let isAutocompleting = false;
     let currentCommand = '';
+    let capturedCommand = ''; // Stores the command when suggestions are shown (for keyboard selection)
     let selectedIndex = -1;
     let currentMatches = [];
 
@@ -192,6 +200,7 @@
       }
 
       selectedIndex = 0; // Auto-select first item
+      capturedCommand = query; // Capture the typed command for keyboard selection
 
       currentMatches.forEach((s, idx) => {
         const item = document.createElement('div');
@@ -215,13 +224,18 @@
     }
 
     function insertSuggestion(fullCmd, typePart) {
-      for (let i = 0; i < typePart.length + 1; i++) mqInstance.keystroke('Backspace');
-
-      if (fullCmd.startsWith('\\frac') || fullCmd.startsWith('\\hat') || fullCmd.startsWith('\\vec') || fullCmd.startsWith('\\dot') || fullCmd.startsWith('\\ddot') || fullCmd.startsWith('\\bar')) {
-        mqInstance.write(fullCmd);
-      } else {
-        mqInstance.cmd(fullCmd);
+      // Delete the partial command (backslash + typed letters) using backspace keystrokes
+      const deleteCount = typePart.length + 1; // +1 for the backslash
+      // Remove the backslash + typed part from the end (e.g., remove \a when selecting \approx)
+      const pattern = new RegExp('\\\\' + typePart + '$');
+      for (let i = 0; i < deleteCount; i++) {
+        mqInstance.keystroke('Backspace');
       }
+
+      // Use write() for all commands - more reliable than cmd()
+      mqInstance.write(fullCmd);
+
+
       suggestionsBox.style.display = 'none';
       selectedIndex = -1;
       currentMatches = [];
@@ -239,10 +253,11 @@
           e.preventDefault();
           selectedIndex = (selectedIndex - 1 + currentMatches.length) % currentMatches.length;
           updateSelection();
-        } else if (e.key === 'Tab') {
+        } else if (e.key === 'Tab' || e.key === 'Enter') {
           e.preventDefault();
+          e.stopPropagation();
           if (selectedIndex >= 0 && selectedIndex < currentMatches.length) {
-            insertSuggestion(currentMatches[selectedIndex].c, currentCommand);
+            insertSuggestion(currentMatches[selectedIndex].c, capturedCommand);
           }
         } else if (e.key === 'Escape') {
           e.preventDefault();
@@ -319,6 +334,16 @@
     container.querySelector('.ma-insert-btn').onclick = commitInsert;
     container.querySelector('.ma-close').onclick = closeEditor;
 
+    // Mode toggle buttons
+    container.querySelectorAll('.ma-mode-btn').forEach(btn => {
+      btn.onclick = () => {
+        container.querySelectorAll('.ma-mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        mathMode = btn.dataset.mode;
+        mqInstance.focus();
+      };
+    });
+
     setupDragAndResize(container);
 
     return container;
@@ -364,6 +389,8 @@
     if (editorUI) editorUI.style.display = 'none';
     activeTarget = null;
     lastSelectionState = null;
+    editingExistingMath = false;
+    existingMathInfo = null;
   }
 
   function commitInsert() {
@@ -371,8 +398,12 @@
     let latex = mqInstance.latex();
     if (!latex) { closeEditor(); return; }
 
-    let output = latex;
-    if (!output.startsWith('$')) output = `$${output}$`;
+    let output;
+    if (mathMode === 'display') {
+      output = `$$${latex}$$`;
+    } else {
+      output = `$${latex}$`;
+    }
 
     insertIntoPage(activeTarget, output);
 
@@ -494,12 +525,87 @@
     window.addEventListener('scroll', update, { capture: true, passive: true });
   }
 
+  // --- Helper Functions for Editing Existing Math ---
+
+  function getSelectedText(el) {
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+      return {
+        text: el.value.substring(el.selectionStart, el.selectionEnd),
+        start: el.selectionStart,
+        end: el.selectionEnd
+      };
+    }
+    const sel = window.getSelection();
+    if (sel.rangeCount > 0 && sel.toString().trim()) {
+      return {
+        text: sel.toString(),
+        range: sel.getRangeAt(0).cloneRange()
+      };
+    }
+    return null;
+  }
+
+  function parseMathFromText(text) {
+    if (!text) return null;
+    // Match display math $$...$$ first (greedy, must check before inline)
+    const displayMatch = text.match(/^\$\$(.+)\$\$$/s);
+    if (displayMatch) {
+      return { latex: displayMatch[1], isDisplay: true };
+    }
+    // Match inline math $...$
+    const inlineMatch = text.match(/^\$([^$]+)\$$/);
+    if (inlineMatch) {
+      return { latex: inlineMatch[1], isDisplay: false };
+    }
+    return null;
+  }
+
+  function updateModeToggleUI() {
+    if (!editorUI) return;
+    editorUI.querySelectorAll('.ma-mode-btn').forEach(btn => {
+      if (btn.dataset.mode === mathMode) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    });
+  }
+
+  function openEditorWithMath(target, selectedInfo, mathInfo) {
+    activeTarget = target;
+    editingExistingMath = true;
+    existingMathInfo = { ...selectedInfo, ...mathInfo };
+    mathMode = mathInfo.isDisplay ? 'display' : 'inline';
+
+    lastSelectionState = saveCursorPosition(activeTarget);
+    ensureVisible();
+    editorUI = createEditor();
+    updateModeToggleUI();
+    applyPosition(editorUI);
+    editorUI.style.display = 'flex';
+    mqInstance.latex(mathInfo.latex);
+    setTimeout(() => mqInstance.focus(), 50);
+  }
+
   function setupGlobalShortcut() {
     document.addEventListener('keydown', e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'm') {
         const el = document.activeElement;
         if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) {
-          e.preventDefault(); openEditor(el);
+          e.preventDefault();
+
+          // Check for selected math
+          const selectedInfo = getSelectedText(el);
+          if (selectedInfo && selectedInfo.text) {
+            const mathInfo = parseMathFromText(selectedInfo.text.trim());
+            if (mathInfo) {
+              openEditorWithMath(el, selectedInfo, mathInfo);
+              return;
+            }
+          }
+
+          // No math selected, open blank editor
+          openEditor(el);
         }
       }
     });
