@@ -16,8 +16,8 @@
       { g: 'ν', c: '\\nu' }, { g: 'ξ', c: '\\xi' }, { g: 'π', c: '\\pi' }, { g: 'ρ', c: '\\rho' },
       { g: 'σ', c: '\\sigma' }, { g: 'τ', c: '\\tau' }, { g: 'φ', c: '\\phi' }, { g: 'χ', c: '\\chi' },
       { g: 'ψ', c: '\\psi' }, { g: 'ω', c: '\\omega' },
-      { g: 'Γ', c: '\\Gamma' }, { g: 'Δ', c: '\\Delta' }, { g: 'Θ', c: '\\Θ' }, { g: 'Λ', c: '\\Lambda' },
-      { g: 'Ξ', c: '\\Ξ' }, { g: 'Π', c: '\\Pi' }, { g: 'Σ', c: '\\Sigma' }, { g: 'Φ', c: '\\Phi' },
+      { g: 'Γ', c: '\\Gamma' }, { g: 'Δ', c: '\\Delta' }, { g: 'Θ', c: '\\Theta' }, { g: 'Λ', c: '\\Lambda' },
+      { g: 'Ξ', c: '\\Xi' }, { g: 'Π', c: '\\Pi' }, { g: 'Σ', c: '\\Sigma' }, { g: 'Φ', c: '\\Phi' },
       { g: 'Ψ', c: '\\Psi' }, { g: 'Ω', c: '\\Omega' }
     ],
     calculus: [
@@ -232,9 +232,7 @@
         mqInstance.keystroke('Backspace');
       }
 
-      // Use write() for all commands - more reliable than cmd()
-      mqInstance.write(fullCmd);
-
+      insertSymbolCommand(fullCmd);
 
       suggestionsBox.style.display = 'none';
       selectedIndex = -1;
@@ -253,7 +251,13 @@
           e.preventDefault();
           selectedIndex = (selectedIndex - 1 + currentMatches.length) % currentMatches.length;
           updateSelection();
-        } else if (e.key === 'Tab' || e.key === 'Enter') {
+        } else if (
+          e.key === 'Tab' ||
+          e.key === 'Enter' ||
+          e.key === ' ' ||
+          e.key === 'Spacebar' ||
+          e.code === 'Space'
+        ) {
           e.preventDefault();
           e.stopPropagation();
           if (selectedIndex >= 0 && selectedIndex < currentMatches.length) {
@@ -271,7 +275,32 @@
         commitInsert();
         e.stopPropagation();
       }
-    });
+    }, true);
+
+    const INSERT_CMD_ALIASES = {
+      '\\mathbb{N}': '\\N',
+      '\\mathbb{Z}': '\\Z',
+      '\\mathbb{Q}': '\\Q',
+      '\\mathbb{R}': '\\R',
+      '\\mathbb{C}': '\\C',
+      '^\\circ': '^{\\circ}',
+      // These commands are not supported by this MathQuill build; use visible approximations.
+      '\\hat': '^{\\wedge}',
+      '\\dot': '^{\\cdot}',
+      '\\ddot': '^{\\cdot\\cdot}'
+    };
+
+    function insertSymbolCommand(cmd) {
+      const resolved = INSERT_CMD_ALIASES[cmd] || cmd;
+      const isSimpleLatexCommand = /^\\[a-zA-Z]+$/.test(resolved);
+      const useWrite = (!isSimpleLatexCommand && resolved.length > 1);
+      if (useWrite) {
+        mqInstance.write(resolved);
+      } else {
+        mqInstance.cmd(resolved);
+      }
+      mqInstance.focus();
+    }
 
     const createBtns = (key, id) => {
       const p = container.querySelector(id);
@@ -282,14 +311,7 @@
         btn.title = s.c;
         btn.onmousedown = (e) => {
           e.preventDefault(); e.stopPropagation();
-          // Use 'write' for templates (accents, fractions) to ensure they insert correctly
-          // 'cmd' expects a single LaTeX command, 'write' handles more complex structures or ensures cursor placement
-          if (s.c.startsWith('\\frac') || s.g === 'hat' || s.g === 'vec' || s.g === 'dot' || s.g === 'ddot' || s.g === 'bar') {
-            mqInstance.write(s.c);
-          } else {
-            mqInstance.cmd(s.c);
-          }
-          mqInstance.focus();
+          insertSymbolCommand(s.c);
         };
         p.appendChild(btn);
       });
@@ -311,7 +333,8 @@
           item.className = 'ma-shortcut-item';
           item.innerHTML = `<span>${s.g}</span><span class="ma-cmd">${s.c}</span>`;
           item.onmousedown = (e) => {
-            e.preventDefault(); mqInstance.cmd(s.c); mqInstance.focus();
+            e.preventDefault();
+            insertSymbolCommand(s.c);
           };
           list.appendChild(item);
         });
