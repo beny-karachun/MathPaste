@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MathPaster Guide</title>
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+  <div class="bg-orb bg-orb-a"></div>
+  <div class="bg-orb bg-orb-b"></div>
+
+  <main class="page">
+    <header class="hero">
+      <p class="eyebrow">MathPaster</p>
+      <h1>Quick Guide And Controls</h1>
+      <p class="sub">
+        Use this page to learn shortcuts, search symbols, and enable or disable the extension.
+      </p>
+    </header>
+
+    <section class="top-grid">
+      <article class="card settings-card">
+        <h2>Extension Status</h2>
+        <p class="muted">Turn MathPaster on or off for all tabs.</p>
+
+        <label class="toggle-row">
+          <span>Enabled</span>
+          <input id="enabled-toggle" type="checkbox" aria-label="Enable extension">
+          <span class="toggle-slider"></span>
+        </label>
+        <p id="enabled-state" class="state-pill"></p>
+
+        <div class="action-row">
+          <button id="reset-position" class="btn">Reset Editor Position</button>
+          <button id="open-test" class="btn btn-alt">Open Test Page</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>How To Use</h2>
+        <ol class="steps">
+          <li>Focus any text input, textarea, or contenteditable field.</li>
+          <li>Press <kbd>Ctrl</kbd> + <kbd>M</kbd> (or <kbd>Command</kbd> + <kbd>M</kbd> on Mac).</li>
+          <li>Build your expression with buttons or type <kbd>\</kbd> commands.</li>
+          <li>Pick autocomplete with <kbd>Arrow</kbd> keys and confirm with <kbd>Tab</kbd>, <kbd>Enter</kbd>, or <kbd>Space</kbd>.</li>
+          <li>Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to insert into the page.</li>
+          <li>To edit existing math, select from <kbd>$</kbd> to <kbd>$</kbd> (or <kbd>$$</kbd> to <kbd>$$</kbd>) and press <kbd>Ctrl</kbd> + <kbd>M</kbd> / <kbd>Command</kbd> + <kbd>M</kbd>. The editor loads it so you can reinsert the edited version.</li>
+        </ol>
+      </article>
+    </section>
+
+    <section class="card keyboard-card">
+      <div class="section-head">
+        <h2>Keyboard Shortcuts</h2>
+      </div>
+      <div id="keyboard-list" class="keyboard-list"></div>
+    </section>
+
+    <section class="card shortcuts-card">
+      <div class="section-head">
+        <h2>Shortcut Explorer</h2>
+        <button id="copy-commands" class="btn btn-alt">Copy Commands</button>
+      </div>
+
+      <div class="filter-row">
+        <input id="search" class="search" placeholder="Search by command or symbol name (example: alpha, sqrt, infty)">
+        <div id="category-pills" class="pills"></div>
+      </div>
+
+      <div id="shortcut-grid" class="shortcut-grid"></div>
+      <p id="empty-state" class="empty hidden">No shortcuts match your search.</p>
+    </section>
+  </main>
+
+  <script src="guide.js"></script>
+</body>
+</html>

@@ -21,7 +21,7 @@
       { g: 'Ψ', c: '\\Psi' }, { g: 'Ω', c: '\\Omega' }
     ],
     calculus: [
-      { g: '∫', c: '\\int' }, { g: '∮', c: '\\oint' },
+      { g: '∫', c: '\\int' }, { g: '∫∫', c: '\\iint' }, { g: '∫∫∫', c: '\\iiint' }, { g: '∮', c: '\\oint' },
       { g: '∂', c: '\\partial' }, { g: '∇', c: '\\nabla' }, { g: 'd/dx', c: '\\frac{d}{dx}' },
       { g: '∑', c: '\\sum' }, { g: '∏', c: '\\prod' }, { g: 'lim', c: '\\lim' }, { g: '→', c: '\\to' },
       { g: '∞', c: '\\infty' }, { g: '′', c: '\'' }
@@ -57,6 +57,9 @@
   let mathMode = 'inline'; // 'inline' or 'display'
   let editingExistingMath = false;
   let existingMathInfo = null; // { start, end, isDisplay }
+  let extensionEnabled = true;
+  let bubbleRefresh = null;
+  let storageSyncReady = false;
 
   // 3. Initialization
   async function init() {
@@ -64,13 +67,28 @@
     MQ = MathQuill.getInterface(2);
 
     try {
-      const stored = await chrome.storage.local.get(['ma_pos']);
+      const stored = await chrome.storage.local.get(['ma_pos', 'ma_enabled']);
       if (stored.ma_pos) positionStore = stored.ma_pos;
+      extensionEnabled = stored.ma_enabled !== false;
     } catch (e) { }
 
     setupHost();
     setupBubbleSystem();
     setupGlobalShortcut();
+    setupStorageSync();
+    if (bubbleRefresh) bubbleRefresh();
+  }
+
+  function setupStorageSync() {
+    if (storageSyncReady) return;
+    storageSyncReady = true;
+
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local' || !changes.ma_enabled) return;
+      extensionEnabled = changes.ma_enabled.newValue !== false;
+      if (!extensionEnabled) closeEditor();
+      if (bubbleRefresh) bubbleRefresh();
+    });
   }
 
   function setupHost() {
@@ -112,7 +130,7 @@
 
     container.innerHTML = `
       <div class="ma-header">
-        <span class="ma-title">Math Anywhere</span>
+        <span class="ma-title">MathPaster</span>
         <div class="ma-mode-toggle">
           <button class="ma-mode-btn active" data-mode="inline">Inline $</button>
           <button class="ma-mode-btn" data-mode="display">Display $$</button>
@@ -158,7 +176,6 @@
     suggestionsBox.className = 'ma-autocomplete-popup';
     container.appendChild(suggestionsBox);
 
-    let isAutocompleting = false;
     let currentCommand = '';
     let capturedCommand = ''; // Stores the command when suggestions are shown (for keyboard selection)
     let selectedIndex = -1;
@@ -168,12 +185,10 @@
       spaceBehavesLikeTab: false, // Disable so we can use Tab for autocomplete
       handlers: {
         edit: function () {
-          // Basic detection of backslash commands 
-          const latex = mqInstance.latex();
-          const match = latex.match(/\\([a-zA-Z]+)$/);
-
-          if (match) {
-            currentCommand = match[1];
+          // Detect the command currently being typed at the cursor, even mid-expression.
+          const activeCommand = getActiveBackslashCommand();
+          if (activeCommand !== null) {
+            currentCommand = activeCommand;
             showSuggestions(currentCommand);
           } else {
             suggestionsBox.style.display = 'none';
@@ -184,6 +199,20 @@
         }
       }
     });
+
+    function getActiveBackslashCommand() {
+      const activeInput = mqSpan.querySelector('.mq-latex-command-input.mq-hasCursor');
+      if (!activeInput) return null;
+      const text = (activeInput.textContent || '').replace(/\s+/g, '');
+      const slashIndex = text.lastIndexOf('\\');
+      if (slashIndex === -1) return null;
+
+      // Extract only contiguous letters after "\"; this tolerates hidden chars
+      // some editors may append after the typed command.
+      const tail = text.slice(slashIndex + 1);
+      const letterPrefix = (tail.match(/^[a-zA-Z]*/) || [''])[0];
+      return letterPrefix;
+    }
 
     function showSuggestions(query) {
       const box = suggestionsBox;
@@ -226,8 +255,6 @@
     function insertSuggestion(fullCmd, typePart) {
       // Delete the partial command (backslash + typed letters) using backspace keystrokes
       const deleteCount = typePart.length + 1; // +1 for the backslash
-      // Remove the backslash + typed part from the end (e.g., remove \a when selecting \approx)
-      const pattern = new RegExp('\\\\' + typePart + '$');
       for (let i = 0; i < deleteCount; i++) {
         mqInstance.keystroke('Backspace');
       }
@@ -283,6 +310,8 @@
       '\\mathbb{Q}': '\\Q',
       '\\mathbb{R}': '\\R',
       '\\mathbb{C}': '\\C',
+      '\\iint': '\\int\\int',
+      '\\iiint': '\\int\\int\\int',
       '^\\circ': '^{\\circ}',
       // These commands are not supported by this MathQuill build; use visible approximations.
       '\\hat': '^{\\wedge}',
@@ -395,6 +424,7 @@
   }
 
   function openEditor(target) {
+    if (!extensionEnabled) return;
     activeTarget = target;
 
     // SAVE CURSOR immediately before UI opens
@@ -452,28 +482,73 @@
       }
     }
 
-    // 2. Attempt Standard Insert
+    // 2. Try modern insertion APIs first.
+    if (tryModernInsert(field, text)) return;
+
+    // 3. Legacy fallback for older editors.
     const success = document.execCommand('insertText', false, text);
 
-    // 3. Fallback (React/Modern Inputs)
-    if (!success && (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA')) {
-      // Use stored cursor or fallback to end
-      const start = lastSelectionState ? lastSelectionState.start : field.value.length;
-      const end = lastSelectionState ? lastSelectionState.end : field.value.length;
-
-      const val = field.value || '';
-      const newVal = val.substring(0, start) + text + val.substring(end);
-
-      const proto = Object.getPrototypeOf(field);
-      const setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
-
-      if (setter) setter.call(field, newVal);
-      else field.value = newVal;
-
-      // Update cursor to after insertion
-      field.setSelectionRange(start + text.length, start + text.length);
-      field.dispatchEvent(new Event('input', { bubbles: true }));
+    // 4. Last-resort fallback for controlled input elements.
+    if (!success) {
+      forceInputValueInsert(field, text);
     }
+  }
+
+  function tryModernInsert(field, text) {
+    if (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA') {
+      const start = field.selectionStart ?? ((field.value || '').length);
+      const end = field.selectionEnd ?? start;
+
+      if (typeof field.setRangeText === 'function') {
+        field.setRangeText(text, start, end, 'end');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      }
+      return false;
+    }
+
+    if (field.isContentEditable) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return false;
+      const range = sel.getRangeAt(0);
+      if (!field.contains(range.startContainer)) return false;
+
+      range.deleteContents();
+      const node = document.createTextNode(text);
+      range.insertNode(node);
+      range.setStartAfter(node);
+      range.setEndAfter(node);
+      sel.removeAllRanges();
+      sel.addRange(range);
+
+      try {
+        field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+      } catch (e) {
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  function forceInputValueInsert(field, text) {
+    if (!(field.tagName === 'INPUT' || field.tagName === 'TEXTAREA')) return;
+
+    const start = field.selectionStart ?? ((field.value || '').length);
+    const end = field.selectionEnd ?? start;
+    const val = field.value || '';
+    const newVal = val.substring(0, start) + text + val.substring(end);
+
+    const proto = Object.getPrototypeOf(field);
+    const valueDescriptor = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
+    const setter = valueDescriptor && valueDescriptor.set;
+
+    if (setter) setter.call(field, newVal);
+    else field.value = newVal;
+
+    field.setSelectionRange(start + text.length, start + text.length);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   // --- End Logic ---
@@ -522,30 +597,110 @@
     bubbleContainer.className = 'ma-bubble-container';
     shadowRoot.appendChild(bubbleContainer);
     const bubbles = new Map();
+    const editableSelector = 'input[type="text"], textarea, [contenteditable]:not([contenteditable="false"])';
+    let focusedEditable = null;
+    let scheduledUpdate = false;
+
+    const scheduleUpdate = () => {
+      if (scheduledUpdate) return;
+      scheduledUpdate = true;
+      requestAnimationFrame(() => {
+        scheduledUpdate = false;
+        update();
+      });
+    };
+
+    const isDisplayable = (el) => {
+      if (!el || !el.isConnected) return false;
+      if (el.offsetParent === null) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width >= 30 && rect.height >= 20;
+    };
+
+    const updateBubblePosition = (el, bubble) => {
+      const rect = el.getBoundingClientRect();
+      const top = window.scrollY + rect.top + (rect.height / 2) - 12;
+      const left = window.scrollX + rect.right - 32;
+      bubble.style.transform = `translate(${left}px, ${top}px)`;
+    };
+
+    const updateSingle = (el) => {
+      if (!isDisplayable(el)) {
+        removeB(el);
+        return;
+      }
+      if (!bubbles.has(el)) createB(el);
+      updateBubblePosition(el, bubbles.get(el));
+    };
+
     const update = () => {
-      const els = document.querySelectorAll('input[type="text"], textarea, [contenteditable="true"]');
+      if (!extensionEnabled) {
+        Array.from(bubbles.keys()).forEach(el => removeB(el));
+        return;
+      }
+
+      const seen = new Set();
+      const els = document.querySelectorAll(editableSelector);
       els.forEach(el => {
-        if (el.offsetParent === null) { if (bubbles.has(el)) removeB(el); return; }
-        const rect = el.getBoundingClientRect();
-        if (rect.width < 30 || rect.height < 20) return;
-        if (!bubbles.has(el)) createB(el);
-        const b = bubbles.get(el);
-        const top = window.scrollY + rect.top + (rect.height / 2) - 12;
-        const left = window.scrollX + rect.right - 32;
-        b.style.transform = `translate(${left}px, ${top}px)`;
+        seen.add(el);
+        updateSingle(el);
+      });
+
+      if (focusedEditable && focusedEditable.isConnected) {
+        seen.add(focusedEditable);
+        updateSingle(focusedEditable);
+      }
+
+      Array.from(bubbles.keys()).forEach(el => {
+        if (!seen.has(el)) removeB(el);
       });
     };
     function createB(el) {
       const b = document.createElement('div');
       b.className = 'ma-bubble';
       b.textContent = 'ƒ';
-      b.onmousedown = (e) => { e.preventDefault(); openEditor(el); };
+      b.onmousedown = (e) => {
+        e.preventDefault();
+        if (!extensionEnabled) return;
+        openEditor(el);
+      };
       bubbleContainer.appendChild(b);
       bubbles.set(el, b);
     }
-    function removeB(el) { bubbles.get(el).remove(); bubbles.delete(el); }
-    setInterval(update, 1000);
-    window.addEventListener('scroll', update, { capture: true, passive: true });
+    function removeB(el) {
+      if (!bubbles.has(el)) return;
+      bubbles.get(el).remove();
+      bubbles.delete(el);
+    }
+
+    const observer = new MutationObserver(() => scheduleUpdate());
+    observer.observe(document.documentElement || document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['style', 'class', 'hidden', 'contenteditable', 'type']
+    });
+
+    document.addEventListener('focusin', (e) => {
+      const target = e.target;
+      if (target && target.nodeType === Node.ELEMENT_NODE) {
+        const el = target;
+        focusedEditable = (el.matches(editableSelector) || el.isContentEditable) ? el : null;
+      } else {
+        focusedEditable = null;
+      }
+      scheduleUpdate();
+    }, true);
+
+    document.addEventListener('focusout', (e) => {
+      if (focusedEditable === e.target) focusedEditable = null;
+      scheduleUpdate();
+    }, true);
+
+    window.addEventListener('scroll', scheduleUpdate, { capture: true, passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    bubbleRefresh = scheduleUpdate;
+    scheduleUpdate();
   }
 
   // --- Helper Functions for Editing Existing Math ---
@@ -595,6 +750,7 @@
   }
 
   function openEditorWithMath(target, selectedInfo, mathInfo) {
+    if (!extensionEnabled) return;
     activeTarget = target;
     editingExistingMath = true;
     existingMathInfo = { ...selectedInfo, ...mathInfo };
@@ -612,6 +768,7 @@
 
   function setupGlobalShortcut() {
     document.addEventListener('keydown', e => {
+      if (!extensionEnabled) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'm') {
         const el = document.activeElement;
         if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) {

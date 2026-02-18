@@ -1,8 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "Math Anywhere - WYSIWYG",
+  "name": "MathPaster",
   "version": "2.0",
   "description": "Visual Math Editor. Type '5/3' to get a fraction, insert as LaTeX.",
+  "action": {
+    "default_title": "MathPaster"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_page": "guide.html",
   "permissions": [ "storage", "activeTab" ],
   "content_scripts": [
     {
